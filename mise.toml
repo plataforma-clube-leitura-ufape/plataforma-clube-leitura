@@ -1,0 +1,38 @@
+[tools]
+java = "25"
+node = "26"
+pnpm = "10.34.10"
+lefthook = "2"
+
+[tasks.setup]
+description = "Instala dependências do projeto e configura os hooks do Git"
+run = [
+  "pnpm -C frontend install",
+  "lefthook install"
+]
+
+[tasks."dev:backend"]
+description = "Sobe a API Spring Boot"
+dir = "backend"
+run = "./mvnw spring-boot:run"
+run_windows = "mvnw.cmd spring-boot:run"
+
+[tasks."dev:frontend"]
+description = "Sobe o servidor de desenvolvimento Angular"
+dir = "frontend"
+run = "pnpm start"
+
+[tasks."verify:backend"]
+description = "Executa as verificações do backend"
+dir = "backend"
+run = "./mvnw verify"
+run_windows = "mvnw.cmd verify"
+
+[tasks."verify:frontend"]
+description = "Executa as verificações do frontend"
+dir = "frontend"
+run = "pnpm run verify"
+
+[tasks.verify]
+description = "Executa todas as verificações de backend e frontend"
+depends = ["verify:backend", "verify:frontend"]
