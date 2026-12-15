@@ -1,0 +1,78 @@
+output:
+  - failure
+
+# Formata e valida o código-fonte antes de realizar um commit
+pre-commit:
+  parallel: true
+  skip:
+    - merge
+    - rebase
+  jobs:
+    # Aplicar formatação e teste de qualidade do frontend
+    - name: frontend-quality
+      root: "frontend/"
+      skip:
+        - run: test ! -d frontend/node_modules
+      group:
+        piped: true
+        jobs:
+          - name: eslint
+            glob: "frontend/src/**/*.{ts,html}"
+            exclude:
+              - "frontend/src/app/core/api/generated/**"
+              - "frontend/src/app/core/api/model/**"
+            run: mise exec -- pnpm exec eslint --fix {staged_files}
+            stage_fixed: true
+
+          - name: prettier
+            glob:
+              - "frontend/*.{ts,js,html,scss,css,json,yaml,yml}"
+              - "frontend/**/*.{ts,js,html,scss,css,json,yaml,yml}"
+            exclude:
+              - "frontend/src/app/core/api/generated/**"
+              - "frontend/src/app/core/api/model/**"
+              - "frontend/pnpm-lock.yaml"
+              - "frontend/openapi.json"
+            run: mise exec -- pnpm exec prettier --write {staged_files}
+            stage_fixed: true
+
+    # Aplicar formatação e teste de qualidade do backend
+    - name: backend-quality
+      root: "backend/"
+      glob: "backend/src/**/*.java"
+      run: mise exec -- ./mvnw -q spotless:apply checkstyle:check
+      stage_fixed: true
+
+# Garante a utilização de Conventional Commits nas mensagens de commit
+commit-msg:
+  skip:
+    - merge
+    - rebase
+  jobs:
+    - name: conventional-commits
+      run: |
+        MSG=$(head -n1 "{1}")
+        PATTERN="^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._-]+\))?!?: .+"
+        if ! echo "$MSG" | grep -Eq "$PATTERN"; then
+          echo "❌ Mensagem fora do padrão Conventional Commits."
+          echo "   Formato: <tipo>(<escopo-opcional>): <descrição>"
+          echo "   Exemplo: feat(backend): criar entidade de livro"
+          echo "   Tipos suportados: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert."
+          exit 1
+        fi
+
+# Testa o código-fonte antes de enviar para o repositório online (GitHub)
+pre-push:
+  parallel: true
+  jobs:
+    - name: backend-verify
+      root: "backend/"
+      glob: "backend/**"
+      run: mise exec -- ./mvnw verify
+
+    - name: frontend-verify
+      root: "frontend/"
+      glob: "frontend/**"
+      skip:
+        - run: test ! -d frontend/node_modules
+      run: mise exec -- pnpm run verify
